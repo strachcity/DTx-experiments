@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>CustomerFirst content calendar</title>
+<meta name="claude:search" content="A shared content calendar for planning, writing, approving and scheduling social and web posts. Switch between a status board and a month calendar, filter by owner, keep undated ideas separate and show key dates. Similar to a Planner or Trello content plan.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f7f7f5;--card:#fff;--tx:#1d1d1b;--mut:#6b6b66;--bd:#dcdcd6;--ac:#1d70b8;--key:#f47738;--ok:#00703c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161616;--card:#222;--tx:#eee;--mut:#9a9a94;--bd:#3a3a38;--ac:#5aa9e6;--key:#f59a62;--ok:#4cc38a}}
+:root[data-theme="dark"]{--bg:#161616;--card:#222;--tx:#eee;--mut:#9a9a94;--bd:#3a3a38;--ac:#5aa9e6;--key:#f59a62;--ok:#4cc38a}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--bd);background:var(--card)}
+h1{font-size:18px;margin:0 12px 0 0}
+button,select,input,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:6px;padding:6px 10px}
+button{cursor:pointer}button.p{background:var(--ac);border-color:var(--ac);color:#fff}button.on{border-color:var(--ac);color:var(--ac);font-weight:600}
+.sp{flex:1}
+#status{font-size:12px;color:var(--mut);padding:4px 16px}
+.board{display:flex;gap:10px;padding:12px 16px;overflow-x:auto;align-items:flex-start}
+.col{min-width:210px;width:210px;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px}
+.col.over{outline:2px dashed var(--ac)}
+.col h3{font-size:13px;margin:0 0 8px;display:flex;justify-content:space-between}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:6px;padding:8px;margin-bottom:8px;cursor:pointer}
+.card b{display:block;margin-bottom:4px}
+.meta{font-size:12px;color:var(--mut)}
+.tag{display:inline-block;font-size:11px;border:1px solid var(--bd);border-radius:10px;padding:0 6px;margin:2px 2px 0 0}
+.tag.tp{border-color:var(--ok);color:var(--ok)}
+#chBar{display:flex;flex-wrap:wrap;gap:6px;padding:8px 16px;border-bottom:1px solid var(--bd)}
+.chb{border-radius:16px;padding:4px 12px;font-size:13px}
+.tag.c{color:#fff;border-color:transparent}
+.card.key{border-left:4px solid var(--key)}
+.wrap{padding:12px 16px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(90px,1fr));gap:4px;overflow-x:auto}
+.cal .dh{font-size:12px;color:var(--mut);text-align:center}
+.day{min-height:92px;background:var(--card);border:1px solid var(--bd);border-radius:6px;padding:4px;font-size:12px}
+.day.out{opacity:.45}.day.today{border-color:var(--ac)}
+.pill{display:block;font-size:11px;padding:1px 5px;margin-top:2px;border-radius:4px;background:var(--ac);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.pill.key{background:var(--key);color:#000}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}.tbl td,.tbl th{border-bottom:1px solid var(--bd);padding:6px;text-align:left}.tbl tr.r{cursor:pointer}
+dialog{border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);max-width:640px;width:calc(100% - 24px);padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+label{display:block;font-size:12px;color:var(--mut);margin-top:10px}
+dialog input[type=text],dialog input[type=url],dialog input[type=date],dialog select,dialog textarea{width:100%}
+textarea{min-height:90px}
+.chk label{display:inline-block;margin:4px 10px 0 0;color:var(--tx);font-size:13px}
+.row{display:flex;gap:10px}.row>div{flex:1}
+.cm{border-top:1px solid var(--bd);padding:6px 0;font-size:13px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>CustomerFirst content calendar</h1>
+  <button id="vBoard" class="on">Board</button>
+  <button id="vCal">Calendar</button>
+  <button id="vIdeas">Ideas</button>
+  <select id="fOwner" aria-label="Filter by owner"></select>
+  <span class="sp"></span>
+  <button id="addKey">+ Key date</button>
+  <button id="add" class="p">+ New post</button>
+</header>
+<div id="chBar"></div>
+<div id="status">Loading…</div>
+<main id="main"></main>
+
+<dialog id="dlg"><div id="form"></div></dialog>
+
+<script>
+const STATUSES=["Ideas","Not started","In progress","Ready to approve","Approved","Ready to post","Posted"];
+const CHANNELS=["LinkedIn","Instagram","TikTok","Website","Blog","Podcast","Events"];
+const COL={LinkedIn:"#0a66c2",Instagram:"#e1306c",TikTok:"#6b7280",Website:"#00703c",Blog:"#7b4bb7",Podcast:"#0f8b8d",Events:"#b26b00"};
+const pc=p=>{const c=p.channels||[];return COL[chan&&c.includes(chan)?chan:c[0]]};
+const TP=["HMLR","SLC","DfE","DVLA","DCMS Comms","GDS Comms"];
+const FORMATS=["","Video","Image","Carousel","Text post","Article"];
+const PILLARS=["","Where we’re going","How we work","Our impact"];
+const MONTHS=["January","February","March","April","May","June","July","August","September","October","November","December"];
+let posts=[],view="board",owner="",chan="",coll=null,uid="",cur=new Date(),editing=null;
+const $=s=>document.querySelector(s);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+
+/* ---------- storage ---------- */
+function setStatus(t){$("#status").textContent=t}
+async function init(){
+  try{
+    const db=await claude.use("db");const user=await claude.use("user");
+    if(user){try{uid=await user.id()}catch(e){}}
+    if(!db){setStatus("Shared saving isn’t available here, so changes last only until you close this page.");render();return}
+    coll=db.collection("posts");
+    let t=setTimeout(()=>setStatus("Still loading shared data…"),10000);
+    coll.onSnapshot(s=>{clearTimeout(t);posts=s.docs.map(d=>d.data());setStatus(posts.length?"":"No posts yet. Add one with “+ New post”.");render()},
+      e=>{clearTimeout(t);setStatus("Couldn’t load shared data.")});
+  }catch(e){setStatus("Shared saving isn’t available here, so changes last only until you close this page.")}
+  render();
+}
+async function save(p){
+  p.updated=Date.now();
+  const i=posts.findIndex(x=>x.id===p.id);if(i<0)posts.push(p);else posts[i]=p;
+  render();
+  if(coll){try{await coll.doc(p.id).set(p)}catch(e){setStatus("Couldn’t save that change. You may not have edit access.")}}
+}
+async function remove(p){
+  posts=posts.filter(x=>x.id!==p.id);render();
+  if(coll){try{await coll.doc(p.id).delete()}catch(e){setStatus("Couldn’t delete. You may not have edit access.")}}
+}
+
+/* ---------- render ---------- */
+function visible(){return posts.filter(p=>(!owner||(owner==="__none"?!p.owner:p.owner===owner))&&(!chan||p.key||(p.channels||[]).includes(chan)))}
+function render(){
+  const o=$("#fOwner"),owners=[...new Set(posts.map(p=>p.owner).filter(Boolean))].sort();
+  o.replaceChildren();
+  [["","All owners"],...owners.map(x=>[x,x]),["__none","Unassigned"]].forEach(([v,t])=>{const op=el("option",null,t);op.value=v;o.append(op)});
+  o.value=owners.includes(owner)||owner==="__none"?owner:"";owner=o.value;
+  ["Board","Cal","Ideas"].forEach(n=>$("#v"+n).classList.toggle("on",view===n.toLowerCase()));
+  const cb=$("#chBar");cb.replaceChildren();
+  ["",...CHANNELS].forEach(c=>{
+    const n=posts.filter(p=>!p.key&&(!c||(p.channels||[]).includes(c))).length;
+    const b=el("button","chb",(c||"All channels")+" ("+n+")");
+    if(chan===c){b.style.background=c?COL[c]:"var(--tx)";b.style.color=c?"#fff":"var(--bg)";b.style.borderColor="transparent"}
+    else if(c){b.style.borderColor=COL[c];b.style.color=COL[c]}
+    b.onclick=()=>{chan=c;render()};cb.append(b)});
+  const m=$("#main");m.replaceChildren();
+  if(view==="board")m.append(board());else if(view==="cal")m.append(calendar());else m.append(ideas());
+}
+function tags(p){const f=document.createDocumentFragment();
+  if(p.key)f.append(el("span","tag","Key date"));
+  (p.channels||[]).forEach(c=>{const t=el("span","tag c",c);t.style.background=COL[c]||"#555";f.append(t)});
+  (p.tp||[]).forEach(c=>f.append(el("span","tag tp","Approve: "+c)));return f}
+function cardEl(p){
+  const c=el("div","card"+(p.key?" key":""));c.draggable=true;
+  if(!p.key&&pc(p)){c.style.borderLeft="5px solid "+pc(p)}
+  c.append(el("b",null,p.title||"Untitled"));
+  c.append(el("div","meta",[p.date||"No date",p.owner,p.format].filter(Boolean).join(" · ")));
+  c.append(tags(p));
+  c.onclick=()=>openForm(p);
+  c.ondragstart=e=>e.dataTransfer.setData("text/plain",p.id);
+  return c}
+function board(){
+  const b=el("div","board"),v=visible();
+  STATUSES.forEach(s=>{
+    const col=el("div","col"),items=v.filter(p=>(p.status||"Ideas")===s&&!p.key);
+    const h=el("h3");h.append(el("span",null,s),el("span","meta",String(items.length)));col.append(h);
+    items.sort((a,b)=>(a.date||"9").localeCompare(b.date||"9")).forEach(p=>col.append(cardEl(p)));
+    col.ondragover=e=>{e.preventDefault();col.classList.add("over")};
+    col.ondragleave=()=>col.classList.remove("over");
+    col.ondrop=e=>{e.preventDefault();col.classList.remove("over");
+      const p=posts.find(x=>x.id===e.dataTransfer.getData("text/plain"));if(p&&p.status!==s)save({...p,status:s})};
+    b.append(col)});
+  return b}
+function calendar(){
+  const w=el("div","wrap"),nav=el("div");nav.style.cssText="display:flex;gap:8px;align-items:center;margin-bottom:8px";
+  const pv=el("button",null,"‹"),nx=el("button",null,"›"),td=el("button",null,"Today");
+  pv.onclick=()=>{cur=new Date(cur.getFullYear(),cur.getMonth()-1,1);render()};
+  nx.onclick=()=>{cur=new Date(cur.getFullYear(),cur.getMonth()+1,1);render()};
+  td.onclick=()=>{cur=new Date();render()};
+  const t=el("b",null,MONTHS[cur.getMonth()]+" "+cur.getFullYear());nav.append(pv,td,nx,t);w.append(nav);
+  const g=el("div","cal");["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].forEach(d=>g.append(el("div","dh",d)));
+  const first=new Date(cur.getFullYear(),cur.getMonth(),1),off=(first.getDay()+6)%7,start=new Date(first);start.setDate(1-off);
+  const v=visible(),today=iso(new Date());
+  for(let i=0;i<42;i++){
+    const d=new Date(start);d.setDate(start.getDate()+i);const k=iso(d);
+    if(i>=35&&d.getMonth()!==cur.getMonth())break;
+    const c=el("div","day"+(d.getMonth()!==cur.getMonth()?" out":"")+(k===today?" today":""));
+    c.append(el("div","meta",String(d.getDate())));
+    v.filter(p=>p.date===k).forEach(p=>{const pl=el("span","pill"+(p.key?" key":""),p.title||"Untitled");if(!p.key&&pc(p))pl.style.background=pc(p);pl.title=(p.status||"Ideas");pl.onclick=()=>openForm(p);c.append(pl)});
+    c.ondblclick=()=>openForm(null,{date:k});
+    g.append(c)}
+  w.append(g);w.append(el("p","meta","Double-click a day to add a post on that date."));return w}
+function ideas(){
+  const w=el("div","wrap"),v=visible().filter(p=>!p.date&&!p.key);
+  w.append(el("h3",null,"Ideas without a date ("+v.length+")"));
+  if(!v.length){w.append(el("p","meta","Nothing here. Ideas with no go-live date appear here."));return w}
+  const t=el("table","tbl"),hr=el("tr");["Idea","Status","Owner","Channels","Format"].forEach(x=>hr.append(el("th",null,x)));t.append(hr);
+  v.forEach(p=>{const r=el("tr","r");[p.title||"Untitled",p.status||"Ideas",p.owner||"",(p.channels||[]).join(", "),p.format||""].forEach(x=>r.append(el("td",null,x)));r.onclick=()=>openForm(p);t.append(r)});
+  w.append(t);return w}
+
+/* ---------- form ---------- */
+function field(label,node){const l=el("label",null,label);l.append(node);return l}
+function inp(type,val,id){const i=el("input");i.type=type;i.value=val||"";i.id=id;return i}
+function sel(opts,val,id){const s=el("select");s.id=id;opts.forEach(o=>{const op=el("option",null,o||"—");op.value=o;s.append(op)});s.value=val||"";return s}
+function checks(list,vals,name){const d=el("div","chk");list.forEach(x=>{const l=el("label");const c=el("input");c.type="checkbox";c.value=x;c.name=name;c.checked=(vals||[]).includes(x);l.append(c,document.createTextNode(" "+x));d.append(l)});return d}
+function openForm(p,pre){
+  const isNew=!p;editing=p?{...p}:{id:"p"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),status:"Ideas",channels:[],tp:[],comments:[],...(pre||{})};
+  if(pre&&pre.key)editing.key=true;
+  const q=editing,f=$("#form");f.replaceChildren();
+  f.append(el("h2",null,q.key?(isNew?"New key date":"Key date"):(isNew?"New post":"Post")));
+  f.append(field(q.key?"Title (e.g. the late-March event)":"Idea / post title",inp("text",q.title,"fTitle")));
+  const d=el("textarea");d.id="fDesc";d.value=q.desc||"";f.append(field("Short description",d));
+  const r1=el("div","row"),a=el("div"),b=el("div");
+  a.append(field("Go-live date (leave empty for an undated idea)",inp("date",q.date,"fDate")));
+  if(!q.key)b.append(field("Status",sel(STATUSES,q.status||"Ideas","fStatus")));
+  r1.append(a,b);f.append(r1);
+  if(!q.key){
+    f.append(field("Owner (one person)",inp("text",q.owner,"fOwner2")));
+    f.append(field("Channels",checks(CHANNELS,q.channels,"ch")));
+    const c=el("textarea");c.id="fCopy";c.style.minHeight="130px";c.value=q.copy||"";f.append(field("Post or caption copy",c));
+    const r2=el("div","row"),x=el("div"),y=el("div");
+    x.append(field("Format",sel(FORMATS,q.format,"fFormat")));y.append(field("Pillar (optional)",sel(PILLARS,q.pillar,"fPillar")));r2.append(x,y);f.append(r2);
+    f.append(field("Internal approvers (names)",inp("text",q.approvers,"fAppr")));
+    f.append(field("Third-party approvers",checks(TP,q.tp,"tp")));
+    const rec=el("textarea");rec.id="fRec";rec.style.minHeight="60px";rec.value=q.record||"";f.append(field("Approval record (where and when, e.g. link to email)",rec));
+    const fl=el("textarea");fl.id="fFiles";fl.style.minHeight="60px";fl.value=q.files||"";f.append(field("Files (SharePoint links, one per line)",fl));
+    f.append(field("Link to live post",inp("url",q.link,"fLink")));
+    const cm=el("div");cm.append(el("label",null,"Comments and feedback"));
+    (q.comments||[]).forEach(c=>{const e=el("div","cm");e.append(el("div",null,c.t),el("div","meta",(c.by?c.by+" · ":"")+new Date(c.at).toLocaleString("en-GB")));cm.append(e)});
+    const ci=el("input");ci.id="fCmt";ci.placeholder="Add a comment (and your name)";ci.style.width="100%";cm.append(ci);f.append(cm)}
+  const bar=el("div");bar.style.cssText="display:flex;gap:8px;margin-top:14px";
+  const sv=el("button","p","Save"),cn=el("button",null,"Cancel");bar.append(sv,cn,el("span","sp"));
+  if(!isNew){const dl=el("button",null,"Delete");dl.onclick=()=>{if(dl.dataset.s){$("#dlg").close();remove(q)}else{dl.dataset.s=1;dl.textContent="Click again to delete"}};bar.append(dl)}
+  cn.onclick=()=>$("#dlg").close();
+  sv.onclick=()=>{
+    const g=i=>($("#"+i)||{}).value;const cks=n=>[...document.querySelectorAll('input[name="'+n+'"]:checked')].map(x=>x.value);
+    q.title=g("fTitle").trim();if(!q.title){$("#fTitle").focus();return}
+    q.desc=g("fDesc");q.date=g("fDate");
+    if(!q.key){q.status=g("fStatus");q.owner=g("fOwner2").trim();q.channels=cks("ch");q.tp=cks("tp");q.copy=g("fCopy");q.format=g("fFormat");q.pillar=g("fPillar");q.approvers=g("fAppr");q.record=g("fRec");q.files=g("fFiles");q.link=g("fLink");
+      const c=g("fCmt").trim();if(c)q.comments=[...(q.comments||[]),{t:c,at:Date.now(),by:q.owner||""}];}
+    $("#dlg").close();save(q)};
+  f.append(bar);$("#dlg").showModal()}
+
+/* ---------- wiring ---------- */
+$("#vBoard").onclick=()=>{view="board";render()};
+$("#vCal").onclick=()=>{view="cal";render()};
+$("#vIdeas").onclick=()=>{view="ideas";render()};
+$("#fOwner").onchange=e=>{owner=e.target.value;render()};
+$("#add").onclick=()=>openForm(null);
+$("#addKey").onclick=()=>openForm(null,{key:true,status:"Approved"});
+render();init();
+</script>
+</body>
+</html>
